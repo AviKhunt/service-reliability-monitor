@@ -5,7 +5,7 @@ name: Record checks
 on:
   schedule:
     # Every 15 minutes, away from the full hour when GitHub's scheduler is busiest.
-    - cron: "7,22,37,52 * * * *"
+    - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
 
 permissions:
