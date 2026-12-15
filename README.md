@@ -4,9 +4,9 @@ A Python service that checks other services around the clock. It records how fas
 
 **Live website:** https://service-reliability-monitor.vercel.app
 
-![The dashboard with one strip of response times for each service](docs/images/dashboard.png)
+![A harbor at night with six ships, one for each service, and a lighthouse that shines on one of them](docs/images/harbor.png)
 
-*The dashboard on a local Kubernetes cluster after the failure drills. The orders service was slowed down and stopped on purpose. npm and PyPI failed at the same moments because the test machine lost its internet connection.*
+*Every ship is a service. The faster it answers, the closer it lies to shore. Its signal flag says whether it is healthy.*
 
 ## What it does
 
@@ -15,6 +15,9 @@ A Python service that checks other services around the clock. It records how fas
 - Sends latency and availability to Prometheus, with tested alert rules and a Grafana dashboard.
 - Compares each service with an availability goal and shows how much of the error budget is left.
 - Has a [runbook](docs/runbooks/README.md) for every alert, and [eight failure drills](docs/failure-drills.md) that measure how the cluster recovers.
+- Lets visitors of the website break a model of the cluster, which recovers as fast as the real one did.
+
+![Two piers with three containers. One container falls into the water and a crane named Kubernetes brings a new one](docs/images/playground.png)
 
 ## How it fits together
 
@@ -77,7 +80,7 @@ make cluster-down # delete the cluster
 make test
 ```
 
-This runs the linter, the Python tests and the tests for the alert rules. The Python tests use real local servers that answer badly on purpose, such as one that sends a single byte at a time.
+This runs the linter, the Python tests, the tests for the alert rules and the tests for the model on the website. The last ones need Node.js 22 or newer. The Python tests use real local servers that answer badly on purpose, such as one that sends a single byte at a time.
 
 CI also deploys everything to a real three node cluster. It deletes a replica while requests keep coming, and it takes a service down to see that the alert fires.
 

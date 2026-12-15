@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import contextlib
+import re
 import time
 
 import httpx
 import pytest
 
 from srm.app import create_app
+from srm.assets import STATIC, fingerprint
 from srm.check import Sample
 from srm.history import HistoryUnavailable, MemoryHistory, Now
 from srm.metrics import Metrics
@@ -148,3 +150,42 @@ async def test_every_answer_names_its_replica_and_is_locked_down():
         answer = await client.get("/")
     assert answer.headers["x-served-by"]
     assert "default-src 'self'" in answer.headers["content-security-policy"]
+
+
+async def test_every_version_of_the_page_loads_its_own_files():
+    async with browser() as client:
+        page = await client.get("/")
+        links = re.findall(r'(?:src|href)="(/static/[^"]+)"', page.text)
+        version = links[0].split("/")[2]
+        assert page.headers["cache-control"] == "no-cache"
+        assert len(links) >= 5
+        for link in links:
+            answer = await client.get(link)
+            assert answer.status_code == 200, link
+            assert link.startswith(f"/static/{version}/")
+            assert "immutable" in answer.headers["cache-control"]
+
+        # During a rollout a replica can be asked for files of the other version.
+        other = await client.get(links[0].replace(version, "0" * 12))
+        assert other.status_code == 200
+        assert other.headers["cache-control"] == "no-store"
+
+        # The picture for shared links has an address that stays the same.
+        card = re.search(r'"og:image"\s+content="https://[^/]+(/static/[^"]+)"', page.text)[1]
+        assert (await client.get(card)).headers["content-type"] == "image/png"
+
+
+def test_fingerprint_sees_changes_that_keep_the_size(tmp_path):
+    (tmp_path / "page.css").write_text("color: red")
+    before = fingerprint(tmp_path)
+    (tmp_path / "page.css").write_text("color: tan")
+    assert fingerprint(tmp_path) != before
+
+
+def test_scripts_stay_in_the_folder_of_their_version():
+    for script in (STATIC / "js").glob("*.js"):
+        code = script.read_text(encoding="utf-8")
+        assert "/static/" not in code, script.name
+        for name in re.findall(r'(?:from|import) "([^"]+)"', code):
+            assert name.startswith("./"), script.name
+            assert (script.parent / name).is_file(), name

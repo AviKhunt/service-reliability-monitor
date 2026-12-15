@@ -6,137 +6,217 @@
     <title>Service Reliability Monitor</title>
     <meta
       name="description"
-      content="Live response times and availability of the services software projects are built on, checked by a small Python monitor."
+      content="Steer a lighthouse over real services and see how fast they answer. Then try to break the monitor that watches them."
     />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0b1e3f" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://service-reliability-monitor.vercel.app/" />
     <meta property="og:title" content="Service Reliability Monitor" />
     <meta
       property="og:description"
-      content="Live response times and availability, checked by a Python monitor that also runs on Kubernetes."
+      content="Steer a lighthouse over real services and see how fast they answer. Then try to break the monitor that watches them."
     />
+    <!-- Other sites keep this address, so it does not name a version. See srm/assets.py. -->
+    <meta
+      property="og:image"
+      content="https://service-reliability-monitor.vercel.app/static/latest/card.png"
+    />
+    <meta property="og:image:alt" content="A harbor at night with a lighthouse and six ships, one for each service" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
-    <link rel="preload" href="/static/fonts/b612-700.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/static/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/static/fonts/barlow-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/static/style.css" />
-    <script type="module" src="/static/app.js"></script>
+    <script type="module" src="/static/js/main.js"></script>
   </head>
   <body>
     <header class="top">
-      <p class="brand">
-        <img src="/static/icon.svg" alt="" width="28" height="28" />
+      <a class="brand" href="#live">
+        <span id="hoist" class="hoist"></span>
         Service Reliability Monitor
-      </p>
-      <a href="https://github.com/AviKhunt/service-reliability-monitor">Source on GitHub</a>
+      </a>
+      <nav aria-label="Page">
+        <a href="#port">Break it</a>
+        <a href="#history">History</a>
+        <a href="#how">How it works</a>
+        <a href="https://github.com/AviKhunt/service-reliability-monitor">Code</a>
+      </nav>
     </header>
 
     <main>
-      <h1 id="headline" aria-live="polite">Checking every service</h1>
-      <p id="freshness" class="lead">This takes a second or two.</p>
+      <section id="live" class="sea" aria-labelledby="headline">
+        <svg id="sea-scene" class="scene" role="group" aria-label="Ships in the harbor, one for each service"></svg>
+        <div class="sea-copy">
+          <h1 id="headline" aria-live="polite">Checking every service</h1>
+          <p id="freshness" class="freshness">This takes a second or two.</p>
+        </div>
+        <div class="sea-caption">
+          <p>
+            Every ship is a real service that software projects depend on. The faster it answers, the
+            closer it lies to shore.
+            <strong><span class="with-mouse">Move the light over a ship</span><span class="with-touch">Tap a ship</span> to read its last check.</strong>
+          </p>
+          <ul id="flag-key" class="flag-key" aria-label="What the flags mean"></ul>
+        </div>
+        <div id="tag" class="tag" aria-hidden="true" hidden></div>
+      </section>
 
-      <section id="history" aria-label="Service history" hidden>
-        <div class="controls">
-          <fieldset id="windows" class="windows">
-            <legend class="sr-only">Time range</legend>
-          </fieldset>
-          <ul class="legend">
-            <li><span class="key key-time"></span>Response time, taller is slower</li>
-            <li><span class="key key-fail"></span>Failed checks, longer is worse</li>
-            <li><span class="key key-none"></span>No checks</li>
-          </ul>
+      <section id="port" class="port" aria-labelledby="port-title">
+        <div id="stage" class="stage">
+          <svg id="port-scene" class="scene" role="img" aria-label="Two piers with three containers, and a crane above them"></svg>
+          <div class="port-copy">
+            <h2 id="port-title" tabindex="-1">Now break it</h2>
+            <p>
+              This is the monitor itself: three copies of it, each in its own container. The paper
+              boats are requests. When a container is gone, the crane called Kubernetes brings a new one.
+            </p>
+          </div>
+          <p class="clock"><span id="port-time">0:00</span> <span id="port-speed" class="speed" hidden></span></p>
         </div>
 
-        <div class="sheet-frame">
-          <table id="sheet" class="sheet">
+        <div class="deck">
+          <div>
+            <h3>What goes wrong?</h3>
+            <div class="buttons">
+              <button type="button" data-do="remove">Delete a container</button>
+              <button type="button" data-do="crash">Crash one</button>
+              <button type="button" data-do="freeze">Freeze one</button>
+              <button type="button" data-do="broken">Ship a broken version</button>
+            </div>
+            <div class="switches">
+              <button type="button" class="switch" role="switch" aria-checked="true" data-pier="0"><i></i>Power on pier A</button>
+              <button type="button" class="switch" role="switch" aria-checked="true" data-pier="1"><i></i>Power on pier B</button>
+            </div>
+            <p class="also">
+              You can also <span class="with-mouse">click</span><span class="with-touch">tap</span> a container to push it into the water.
+              <button type="button" class="plain" data-do="spread" hidden>Spread the containers out again</button>
+              <button type="button" class="plain" data-do="reset">Start over</button>
+            </p>
+          </div>
+
+          <div class="score">
+            <svg id="gauge" class="gauge" viewBox="0 0 120 170" aria-hidden="true"></svg>
+            <div>
+              <h3>Lost requests</h3>
+              <p class="lost"><span id="lost">0</span> of 180</p>
+              <p>
+                The goal is to answer 99.5% of the 36,000 requests in an hour, so 180 may get lost. The
+                circle on the hull marks that limit, like the load line on a real ship.
+              </p>
+            </div>
+          </div>
+
+          <div class="logbook">
+            <h3>Harbor log</h3>
+            <ol id="port-log" aria-live="polite"></ol>
+          </div>
+        </div>
+      </section>
+
+      <div class="paper">
+        <section id="history" aria-labelledby="history-title" hidden>
+          <div class="section-head">
+            <h2 id="history-title">The last 24 hours</h2>
+            <fieldset id="windows" class="windows">
+              <legend class="sr-only">Time range</legend>
+            </fieldset>
+          </div>
+          <ul class="legend">
+            <li><span class="key key-water"></span>The water shows the response time. Higher is slower.</li>
+            <li><span class="key key-fail"></span>Failed checks. Longer is worse.</li>
+          </ul>
+          <div id="sheet-frame" class="sheet-frame">
+            <table id="sheet" class="sheet">
+              <thead>
+                <tr>
+                  <th scope="col">Service</th>
+                  <th scope="col" class="strip-head">
+                    <span class="sr-only">History</span>
+                    <svg id="axis" class="axis" aria-hidden="true"></svg>
+                  </th>
+                  <th scope="col">Available</th>
+                  <th scope="col">Error budget</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <div id="crosshair" class="crosshair" hidden></div>
+            <div id="reading" class="reading" aria-hidden="true" hidden></div>
+          </div>
+          <p id="spoken" class="sr-only" aria-live="polite"></p>
+          <p id="notes" class="notes"></p>
+          <div id="outages" class="outages"></div>
+          <details class="numbers">
+            <summary>Show these numbers as a table</summary>
+            <div class="scroll" tabindex="0" role="region" aria-label="Numbers behind the chart">
+              <table id="numbers"></table>
+            </div>
+          </details>
+        </section>
+
+        <section id="drills" aria-labelledby="drills-title" hidden>
+          <h2 id="drills-title">What happened on the real cluster</h2>
+          <p class="prose">
+            I broke eight things on a Kubernetes cluster with three nodes while a client sent 10
+            requests per second. The harbor above follows the same timing.
+          </p>
+          <ul class="legend">
+            <li><span class="key until-noticed"></span>Until the problem was noticed</li>
+            <li><span class="key until-healthy"></span>Until everything worked again</li>
+          </ul>
+          <table id="drill-table" class="drill-table">
             <thead>
               <tr>
-                <th scope="col">Service</th>
-                <th scope="col" class="strip-head">
-                  <span class="sr-only">History</span>
-                  <svg id="axis" class="axis" aria-hidden="true"></svg>
-                </th>
-                <th scope="col">Right now</th>
-                <th scope="col">Available</th>
-                <th scope="col">Error budget</th>
+                <th scope="col">What broke</th>
+                <th scope="col">Time to recover</th>
+                <th scope="col">Requests lost</th>
+                <th scope="col"><span class="sr-only">Replay</span></th>
               </tr>
             </thead>
             <tbody></tbody>
           </table>
-          <div id="crosshair" class="crosshair" hidden></div>
-          <div id="reading" class="reading" hidden></div>
-        </div>
+          <p id="drill-note" class="notes"></p>
+        </section>
 
-        <p id="notes" class="notes"></p>
-
-        <details class="numbers">
-          <summary>Show these numbers as a table</summary>
-          <div class="scroll" tabindex="0" role="region" aria-label="Numbers behind the chart">
-            <table id="numbers"></table>
-          </div>
-        </details>
-      </section>
-
-      <section id="outages" hidden>
-        <h2>Outages</h2>
-        <div id="outage-list"></div>
-      </section>
-
-      <section id="drills" hidden>
-        <h2>What happens when the monitor itself breaks</h2>
-        <p class="prose">
-          The same monitor runs as three replicas on Kubernetes. Each failure below was caused on
-          purpose on a local cluster with three nodes, while a client opened this page 10 times per
-          second.
-        </p>
-        <ul class="legend">
-          <li><span class="key until-noticed"></span>Until Kubernetes or Prometheus noticed</li>
-          <li><span class="key until-healthy"></span>Until everything was healthy again</li>
-        </ul>
-        <table id="drill-table" class="drill-table">
-          <thead>
-            <tr>
-              <th scope="col">Failure</th>
-              <th scope="col">Time to recover</th>
-              <th scope="col">Failed requests</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-        <p class="notes" id="drill-note"></p>
-      </section>
-
-      <section>
-        <h2>How it works</h2>
-        <dl class="how">
+        <section id="how" class="how" aria-labelledby="how-title">
+          <svg id="morning" class="morning" viewBox="0 0 420 300" aria-hidden="true"></svg>
           <div>
-            <dt>On the public website</dt>
-            <dd>
-              Opening the page checks every service on the spot. The history comes from a job that
-              runs the same Python code every 15 minutes.
-            </dd>
+            <h2 id="how-title">How it works</h2>
+            <p>
+              A Python service calls each target and records how long the answer took, or why none
+              came. A target only counts as down when most of three votes agree, so a single lost
+              packet does not count as an outage.
+            </p>
+            <p>
+              Three copies of that service run on Kubernetes behind one address. They store nothing
+              themselves. Prometheus keeps the results and raises the alerts, and Grafana draws the
+              charts. That is why any copy can fall into the water.
+            </p>
+            <p>
+              This website runs the same Python code on Vercel and checks every service when you open
+              it. A scheduled job on GitHub records the history.
+            </p>
+            <p>
+              Docker is named after dockworkers, and Kubernetes is Greek for helmsman. The lighthouse
+              is the Long Beach Light. It runs without a keeper and was called the robot light when it
+              opened in 1949.
+            </p>
+            <ul class="links">
+              <li><a href="https://github.com/AviKhunt/service-reliability-monitor">Read the code</a></li>
+              <li><a href="https://github.com/AviKhunt/service-reliability-monitor/blob/main/docs/design.md">Why it is built this way</a></li>
+              <li><a href="https://github.com/AviKhunt/service-reliability-monitor/blob/main/docs/failure-drills.md">Everything the failure drills showed</a></li>
+              <li><a href="https://github.com/AviKhunt/service-reliability-monitor/tree/main/docs/runbooks">What to do when an alert fires</a></li>
+            </ul>
           </div>
-          <div>
-            <dt>On Kubernetes</dt>
-            <dd>
-              Three identical replicas sit behind one load-balanced address. Prometheus collects what
-              they see and raises alerts, and Grafana draws it. The replicas store nothing, so any of
-              them can disappear.
-            </dd>
-          </div>
-          <div>
-            <dt>When something counts as down</dt>
-            <dd>
-              Three replicas vote on Kubernetes, three attempts vote on the public website, and the
-              majority decides. One lost packet does not turn this page red.
-            </dd>
-          </div>
-        </dl>
-      </section>
+        </section>
+      </div>
     </main>
 
     <footer>
-      <p>
-        Built by Avi Khunt. <span id="served-by"></span>
-      </p>
+      <p>Built by <a href="https://github.com/AviKhunt">Avi Khunt</a>. <span id="served-by"></span></p>
     </footer>
-    <noscript><p class="noscript">This page needs JavaScript to draw the charts. The raw data is at <a href="/api/status">/api/status</a>.</p></noscript>
+    <noscript>
+      <p class="noscript">This page needs JavaScript. The raw data is at <a href="/api/status">/api/status</a>.</p>
+    </noscript>
   </body>
 </html>

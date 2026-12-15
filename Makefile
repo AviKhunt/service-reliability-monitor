@@ -17,6 +17,7 @@ test: rules ## Run the linter, the tests and the alert rule tests
 	.venv/bin/ruff check .
 	.venv/bin/ruff format --check .
 	.venv/bin/pytest -q
+	node --test tests/js/*.test.js
 
 rules: ## Test the alert rules with Prometheus' own tool
 	docker run --rm --entrypoint promtool -v "$(CURDIR)/monitoring/prometheus:/rules:ro" \

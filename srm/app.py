@@ -7,20 +7,17 @@ import contextlib
 import os
 import socket
 from collections.abc import AsyncIterator, Sequence
-from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import HTMLResponse, JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST
 
+from srm.assets import STATIC, VersionedFiles
 from srm.config import Target
 from srm.history import WINDOWS, History, HistoryUnavailable
 from srm.loop import CheckLoop
 from srm.metrics import Metrics
 from srm.status import Status, build_status
-
-STATIC = Path(__file__).parent / "static"
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -41,6 +38,8 @@ def create_app(
     # In Kubernetes the host name is the pod name.
     region = os.environ.get("VERCEL_REGION")
     served_by = f"Vercel ({region})" if region else socket.gethostname()
+    files = VersionedFiles(STATIC)
+    page = files.page()
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -70,8 +69,8 @@ def create_app(
         return response
 
     @app.get("/", include_in_schema=False)
-    async def dashboard() -> FileResponse:
-        return FileResponse(STATIC / "index.html")
+    async def dashboard() -> HTMLResponse:
+        return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/status")
     async def status(response: Response, window: str | None = None) -> Status:
@@ -111,5 +110,5 @@ def create_app(
         async def prometheus_metrics() -> Response:
             return Response(metrics.render(), media_type=CONTENT_TYPE_LATEST)
 
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.mount("/static/{version}", files, name="static")
     return app

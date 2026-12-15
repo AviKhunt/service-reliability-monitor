@@ -42,7 +42,7 @@ Each check also opens a new connection. A reused connection would hide an expire
 
 ## No data is not an outage
 
-A bar without checks is drawn as a thin line and is left out of the availability. GitHub's scheduler sometimes starts late, and that must not look like a failure of the checked service.
+Time without checks stays empty in the chart and is left out of the availability. GitHub's scheduler sometimes starts late, and that must not look like a failure of the checked service.
 
 An outage ends when a check passes again. A gap without checks does not end it, because nothing showed that the service had recovered. Dips shorter than 30 seconds show in the chart but are not listed as outages. The alert uses the same limit.
 
@@ -65,6 +65,18 @@ Prometheus measures how much a counter grew. It cannot do that when a counter ap
 A public page that checks any address would let strangers send requests from this server, including to addresses that only the server can reach. The list of services is a file in this repository.
 
 The live check on the website is shared between all visitors for 30 seconds. More visitors never mean more requests to the checked services.
+
+## The harbor on the website is a model
+
+Visitors cannot break the real cluster, because it only runs on a local machine and in CI. The website has a small simulation instead. It sends 10 requests per second to three containers and uses the times that the [drills](failure-drills.md) measured.
+
+A model can drift away from the real system without anyone noticing. The tests therefore repeat each failure with different random numbers and compare the recovery time and the lost requests with the recorded drills.
+
+## Every version of the page has its own address
+
+The page loads about a dozen small scripts. A browser that keeps an old one and fetches the rest new can end up with a page that does not start. That happened once while I was building it.
+
+So the files are served from a folder that is named after a fingerprint of their content. A page only asks for files from its own folder, and browsers may keep them forever.
 
 ## Not included
 
