@@ -51,7 +51,11 @@ def create_app(
             with contextlib.suppress(asyncio.CancelledError):
                 await running
 
-    app = FastAPI(title="Service Reliability Monitor", lifespan=lifespan, redoc_url=None)
+    # FastAPI's own documentation pages load scripts from another site, which the content
+    # security policy forbids. /openapi.json is still there.
+    app = FastAPI(
+        title="Service Reliability Monitor", lifespan=lifespan, docs_url=None, redoc_url=None
+    )
 
     @app.middleware("http")
     async def add_headers_and_count(request: Request, call_next) -> Response:
