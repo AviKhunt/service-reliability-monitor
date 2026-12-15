@@ -6,6 +6,8 @@ A Python service that checks other services around the clock. It records how fas
 
 ![The dashboard with one strip of response times for each service](docs/images/dashboard.png)
 
+*The dashboard on a local Kubernetes cluster after the failure drills. The orders service was slowed down and stopped on purpose. npm and PyPI failed at the same moments because the test machine lost its internet connection.*
+
 ## What it does
 
 - Checks each service on its own schedule and tells the reasons for a failure apart, such as a timeout, a DNS problem or a wrong status code.
@@ -85,6 +87,7 @@ CI also deploys everything to a real three node cluster. It deletes a replica wh
 - Losing a whole node is visible to visitors until Kubernetes notices it. The [drill report](docs/failure-drills.md#what-is-still-weak) has the numbers.
 - There is only one Prometheus. While it is down nothing is recorded and no alert can fire.
 - The website takes one sample every 15 minutes, so it can miss a short outage. GitHub sometimes starts a run late, which shows up as a gap.
+- GitHub switches off scheduled jobs when a repository has no activity for 60 days. The history then stops until the job is enabled again on the Actions page.
 
 ## Where things are
 
