@@ -1,0 +1,101 @@
+# Alerts about the checked services and about the checking itself.
+# Limits per target (slow_ms, slo_percent) come from the targets file, as metrics.
+groups:
+  - name: availability
+    rules:
+      # Share of checks that failed in the last minute, as seen by the middle replica. One with
+      # a broken network is outvoted. A service that fails now and then does so for all of them.
+      - record: target:srm_error_ratio:1m
+        expr: >
+          quantile by (target) (0.5,
+            sum by (target, instance) (rate(srm_checks_total{result!="ok"}[1m]))
+            / (sum by (target, instance) (rate(srm_checks_total[1m])) > 0))
+      # Longer windows average those minutes. Voting over a whole hour at once would also count
+      # replicas that were started after an outage and never saw it.
+      - { record: "target:srm_error_ratio:5m", expr: "avg_over_time(target:srm_error_ratio:1m[5m])" }
+      - { record: "target:srm_error_ratio:30m", expr: "avg_over_time(target:srm_error_ratio:1m[30m])" }
+      - { record: "target:srm_error_ratio:1h", expr: "avg_over_time(target:srm_error_ratio:1m[1h])" }
+      - { record: "target:srm_error_ratio:6h", expr: "avg_over_time(target:srm_error_ratio:1m[6h])" }
+      - record: target:srm_error_budget:ratio
+        expr: 1 - max by (target) (srm_target_slo_ratio)
+
+      - alert: TargetDown
+        expr: avg by (target) (srm_target_up) < 0.5
+        for: 30s
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.target }} is down"
+          description: "Most replicas have not been able to reach {{ $labels.target }} for 30 seconds."
+          runbook_url: https://github.com/AviKhunt/service-reliability-monitor/blob/main/docs/runbooks/target-down.md
+
+      # A 30-day budget lasts 2 days at 14.4 times the allowed failure rate. The short window
+      # makes the alert stop soon after the failures do.
+      - alert: ErrorBudgetBurnFast
+        expr: >
+          target:srm_error_ratio:1h > on (target) 14.4 * target:srm_error_budget:ratio
+          and on (target)
+          target:srm_error_ratio:5m > on (target) 14.4 * target:srm_error_budget:ratio
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.target }} is using up its error budget fast"
+          description: "{{ $value | humanizePercentage }} of checks failed in the last hour. At this rate a month's budget is gone in 2 days."
+          runbook_url: https://github.com/AviKhunt/service-reliability-monitor/blob/main/docs/runbooks/error-budget-burn.md
+
+      - alert: ErrorBudgetBurnSlow
+        expr: >
+          target:srm_error_ratio:6h > on (target) 6 * target:srm_error_budget:ratio
+          and on (target)
+          target:srm_error_ratio:30m > on (target) 6 * target:srm_error_budget:ratio
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.target }} keeps using up its error budget"
+          description: "{{ $value | humanizePercentage }} of checks failed in the last 6 hours. At this rate a month's budget is gone in 5 days."
+          runbook_url: https://github.com/AviKhunt/service-reliability-monitor/blob/main/docs/runbooks/error-budget-burn.md
+
+  - name: latency
+    rules:
+      - alert: TargetSlow
+        expr: >
+          histogram_quantile(0.5, sum by (target, le) (rate(srm_check_latency_seconds_bucket[2m])))
+          > on (target) max by (target) (srm_target_slow_seconds)
+        for: 30s
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.target }} is slow"
+          description: "Half of the checks take longer than {{ $value | humanizeDuration }}, which is over the limit."
+          runbook_url: https://github.com/AviKhunt/service-reliability-monitor/blob/main/docs/runbooks/target-slow.md
+
+  - name: monitor
+    rules:
+      - alert: MonitorDown
+        expr: absent(up{job="srm"} == 1)
+        for: 30s
+        labels:
+          severity: page
+        annotations:
+          summary: "Nothing is being checked"
+          description: "Prometheus cannot reach a single replica of the monitor."
+          runbook_url: https://github.com/AviKhunt/service-reliability-monitor/blob/main/docs/runbooks/monitor-down.md
+
+      - alert: ChecksStalled
+        expr: min by (target) (time() - srm_last_check_timestamp_seconds) > 240
+        for: 30s
+        labels:
+          severity: page
+        annotations:
+          summary: "{{ $labels.target }} is not being checked"
+          description: "The replicas are running, but the last check was {{ $value | humanizeDuration }} ago."
+          runbook_url: https://github.com/AviKhunt/service-reliability-monitor/blob/main/docs/runbooks/checks-stalled.md
+
+      - alert: MonitorRestarting
+        expr: changes(process_start_time_seconds{job="srm"}[10m]) > 2
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.instance }} keeps restarting"
+          description: "It restarted {{ $value }} times in 10 minutes."
+          runbook_url: https://github.com/AviKhunt/service-reliability-monitor/blob/main/docs/runbooks/monitor-restarting.md

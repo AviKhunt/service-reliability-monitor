@@ -1,0 +1,103 @@
+# Two small services to monitor. The failure drills stop one and slow it down.
+#
+# Their readiness probe only looks at the port, not at /health: a slow or failing answer is
+# exactly what the drills need the monitor to see.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-api
+  labels: { app: orders-api }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: orders-api }
+  template:
+    metadata:
+      labels: { app: orders-api }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      tolerations:
+        - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+        - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+      containers:
+        - name: demo
+          image: srm:local
+          command: [python, -m, srm.demo]
+          env:
+            - { name: DEMO_LATENCY_MS, value: "20" }
+          ports:
+            - { name: http, containerPort: 8000 }
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 2
+          resources:
+            requests: { cpu: 10m, memory: 48Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-api
+  labels: { app: orders-api }
+spec:
+  selector: { app: orders-api }
+  ports:
+    - { name: http, port: 8000, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-api
+  labels: { app: inventory-api }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: inventory-api }
+  template:
+    metadata:
+      labels: { app: inventory-api }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      tolerations:
+        - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+        - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+      containers:
+        - name: demo
+          image: srm:local
+          command: [python, -m, srm.demo]
+          env:
+            - { name: DEMO_LATENCY_MS, value: "60" }
+          ports:
+            - { name: http, containerPort: 8000 }
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 2
+          resources:
+            requests: { cpu: 10m, memory: 48Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-api
+  labels: { app: inventory-api }
+spec:
+  selector: { app: inventory-api }
+  ports:
+    - { name: http, port: 8000, targetPort: http }

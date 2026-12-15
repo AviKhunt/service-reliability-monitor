@@ -1,0 +1,24 @@
+# What the replicas check on Kubernetes and in Docker Compose: two demo services that the
+# failure drills can break, and two public ones for comparison.
+targets:
+  - name: orders-api
+    label: Orders (demo)
+    url: http://orders-api:8000/health
+    interval_seconds: 5
+    timeout_seconds: 2
+    slow_ms: 300
+
+  - name: inventory-api
+    label: Inventory (demo)
+    url: http://inventory-api:8000/health
+    interval_seconds: 5
+    timeout_seconds: 2
+    slow_ms: 300
+
+  - name: npm-registry
+    label: npm registry
+    url: https://registry.npmjs.org/-/ping
+
+  - name: pypi
+    label: PyPI
+    url: https://pypi.org/_health/

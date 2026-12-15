@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "data": false
+    }
+  },
+  "functions": {
+    "srm/live.py": {
+      "maxDuration": 30,
+      "excludeFiles": "{docs/**,drills/**,k8s/**,monitoring/**,tests/**}"
+    }
+  }
+}

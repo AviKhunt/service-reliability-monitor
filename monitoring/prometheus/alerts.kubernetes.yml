@@ -1,0 +1,14 @@
+# Only for Kubernetes, where three replicas are expected. tests/test_repository.py fails when
+# this number and the one in k8s/monitor.yaml are different.
+groups:
+  - name: replicas
+    rules:
+      - alert: MonitorReplicaDown
+        expr: count(up{job="srm"} == 1) < 3
+        for: 30s
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Only {{ $value }} of 3 monitor replicas are running"
+          description: "Checks continue. With one replica left there is no majority vote any more."
+          runbook_url: https://github.com/AviKhunt/service-reliability-monitor/blob/main/docs/runbooks/monitor-replica-down.md

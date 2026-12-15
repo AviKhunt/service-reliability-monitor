@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Service Reliability Monitor</title>
+    <meta
+      name="description"
+      content="Live response times and availability of the services software projects are built on, checked by a small Python monitor."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta property="og:title" content="Service Reliability Monitor" />
+    <meta
+      property="og:description"
+      content="Live response times and availability, checked by a Python monitor that also runs on Kubernetes."
+    />
+    <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/static/fonts/b612-700.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script type="module" src="/static/app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <p class="brand">
+        <img src="/static/icon.svg" alt="" width="28" height="28" />
+        Service Reliability Monitor
+      </p>
+      <a href="https://github.com/AviKhunt/service-reliability-monitor">Source on GitHub</a>
+    </header>
+
+    <main>
+      <h1 id="headline" aria-live="polite">Checking every service</h1>
+      <p id="freshness" class="lead">This takes a second or two.</p>
+
+      <section id="history" aria-label="Service history" hidden>
+        <div class="controls">
+          <fieldset id="windows" class="windows">
+            <legend class="sr-only">Time range</legend>
+          </fieldset>
+          <ul class="legend">
+            <li><span class="key key-time"></span>Response time, taller is slower</li>
+            <li><span class="key key-fail"></span>Failed checks, longer is worse</li>
+            <li><span class="key key-none"></span>No checks</li>
+          </ul>
+        </div>
+
+        <div class="sheet-frame">
+          <table id="sheet" class="sheet">
+            <thead>
+              <tr>
+                <th scope="col">Service</th>
+                <th scope="col" class="strip-head">
+                  <span class="sr-only">History</span>
+                  <svg id="axis" class="axis" aria-hidden="true"></svg>
+                </th>
+                <th scope="col">Right now</th>
+                <th scope="col">Available</th>
+                <th scope="col">Error budget</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <div id="crosshair" class="crosshair" hidden></div>
+          <div id="reading" class="reading" hidden></div>
+        </div>
+
+        <p id="notes" class="notes"></p>
+
+        <details class="numbers">
+          <summary>Show these numbers as a table</summary>
+          <div class="scroll" tabindex="0" role="region" aria-label="Numbers behind the chart">
+            <table id="numbers"></table>
+          </div>
+        </details>
+      </section>
+
+      <section id="outages" hidden>
+        <h2>Outages</h2>
+        <div id="outage-list"></div>
+      </section>
+
+      <section id="drills" hidden>
+        <h2>What happens when the monitor itself breaks</h2>
+        <p class="prose">
+          The same monitor runs as three replicas on Kubernetes. Each failure below was caused on
+          purpose on a local cluster with three nodes, while a client opened this page 10 times per
+          second.
+        </p>
+        <ul class="legend">
+          <li><span class="key until-noticed"></span>Until Kubernetes or Prometheus noticed</li>
+          <li><span class="key until-healthy"></span>Until everything was healthy again</li>
+        </ul>
+        <table id="drill-table" class="drill-table">
+          <thead>
+            <tr>
+              <th scope="col">Failure</th>
+              <th scope="col">Time to recover</th>
+              <th scope="col">Failed requests</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p class="notes" id="drill-note"></p>
+      </section>
+
+      <section>
+        <h2>How it works</h2>
+        <dl class="how">
+          <div>
+            <dt>On the public website</dt>
+            <dd>
+              Opening the page checks every service on the spot. The history comes from a job that
+              runs the same Python code every 15 minutes.
+            </dd>
+          </div>
+          <div>
+            <dt>On Kubernetes</dt>
+            <dd>
+              Three identical replicas sit behind one load-balanced address. Prometheus collects what
+              they see and raises alerts, and Grafana draws it. The replicas store nothing, so any of
+              them can disappear.
+            </dd>
+          </div>
+          <div>
+            <dt>When something counts as down</dt>
+            <dd>
+              Three replicas vote on Kubernetes, three attempts vote on the public website, and the
+              majority decides. One lost packet does not turn this page red.
+            </dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        Built by Avi Khunt. <span id="served-by"></span>
+      </p>
+    </footer>
+    <noscript><p class="noscript">This page needs JavaScript to draw the charts. The raw data is at <a href="/api/status">/api/status</a>.</p></noscript>
+  </body>
+</html>

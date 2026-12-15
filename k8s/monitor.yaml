@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: srm
+  labels: { app: srm }
+spec:
+  # Three replicas make a majority vote possible. More would only mean more checks, because
+  # every replica checks every target, so there is no autoscaler.
+  replicas: 3
+  # An update adds one new pod at a time and removes an old one only once the new one works.
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  # A version that does not become ready within this time counts as failed.
+  progressDeadlineSeconds: 60
+  selector:
+    matchLabels: { app: srm }
+  template:
+    metadata:
+      labels: { app: srm }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      # Spread over nodes, so losing one node does not take all replicas.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: srm }
+          matchLabelKeys: [pod-template-hash] # during an update, only count the new pods
+      # Replace pods 30 seconds after their node is lost. The default is 5 minutes.
+      tolerations:
+        - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+        - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: 30 }
+      containers:
+        - name: srm
+          image: srm:local
+          ports:
+            - { name: http, containerPort: 8000 }
+          env:
+            - { name: SRM_TARGETS, value: /etc/srm/targets.cluster.yaml }
+            - { name: SRM_PROMETHEUS_URL, value: "http://prometheus:9090" }
+          # Started: the process answers.
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 1
+            failureThreshold: 30
+          # Ready: every target was checked once. Until then the Service sends no traffic.
+          # Quick to fail, because taking a pod out of the rotation costs nothing.
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 2
+            timeoutSeconds: 1
+            failureThreshold: 2
+          # Alive: checks are still running. Slower to fail, because it means a restart.
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+            # A frozen process cannot react to a polite shutdown. Without this line Kubernetes
+            # waits the full 30 seconds for it; see "Freeze the process" in the drills.
+            terminationGracePeriodSeconds: 5
+          # A stopping pod keeps answering while the nodes learn that it is going away.
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 192Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: targets, mountPath: /etc/srm, readOnly: true }
+      volumes:
+        - name: targets
+          configMap: { name: srm-targets }
+---
+# One address for all replicas. Connections are spread over the ready ones.
+apiVersion: v1
+kind: Service
+metadata:
+  name: srm
+  labels: { app: srm }
+spec:
+  type: NodePort
+  selector: { app: srm }
+  ports:
+    - { name: http, port: 80, targetPort: http, nodePort: 30080 }
+---
+# Planned work, such as draining a node, has to leave two replicas running.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: srm
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels: { app: srm }

@@ -1,0 +1,220 @@
+# promtool test rules alerts.test.yml
+# Every alert must fire when it should and stay quiet when it should not.
+rule_files:
+  - alerts.yml
+  - alerts.kubernetes.yml
+
+evaluation_interval: 5s
+
+tests:
+  - name: one replica out of three losing a target is not an outage
+    interval: 5s
+    input_series:
+      - { series: 'srm_target_up{target="api", instance="a"}', values: "0x60" }
+      - { series: 'srm_target_up{target="api", instance="b"}', values: "1x60" }
+      - { series: 'srm_target_up{target="api", instance="c"}', values: "1x60" }
+    promql_expr_test:
+      - expr: ALERTS{alertname="TargetDown"}
+        eval_time: 5m
+        exp_samples: []
+
+  - name: two replicas out of three losing a target is an outage, after 30 seconds
+    interval: 5s
+    input_series:
+      - { series: 'srm_target_up{target="api", instance="a"}', values: "1x11 0x24 1x24" }
+      - { series: 'srm_target_up{target="api", instance="b"}', values: "1x11 0x24 1x24" }
+      - { series: 'srm_target_up{target="api", instance="c"}', values: "1x60" }
+    promql_expr_test:
+      - expr: ALERTS{alertname="TargetDown", alertstate="firing"}
+        eval_time: 1m25s # down for 25 seconds
+        exp_samples: []
+      - expr: ALERTS{alertname="TargetDown", alertstate="firing"}
+        eval_time: 1m35s # down for 35 seconds
+        exp_samples:
+          - labels: 'ALERTS{alertname="TargetDown", alertstate="firing", severity="page", target="api"}'
+            value: 1
+      - expr: ALERTS{alertname="TargetDown"}
+        eval_time: 4m # back up
+        exp_samples: []
+
+  - name: slow means slower than this target's own limit
+    interval: 5s
+    input_series:
+      # Both answer within 0.3 to 0.5 seconds. Only one of them has a limit below that.
+      - { series: 'srm_target_slow_seconds{target="strict"}', values: "0.3x60" }
+      - { series: 'srm_target_slow_seconds{target="relaxed"}', values: "1x60" }
+      - { series: 'srm_check_latency_seconds_bucket{target="strict", le="0.3"}', values: "0x60" }
+      - { series: 'srm_check_latency_seconds_bucket{target="strict", le="0.5"}', values: "0+1x60" }
+      - { series: 'srm_check_latency_seconds_bucket{target="strict", le="+Inf"}', values: "0+1x60" }
+      - { series: 'srm_check_latency_seconds_bucket{target="relaxed", le="0.3"}', values: "0x60" }
+      - { series: 'srm_check_latency_seconds_bucket{target="relaxed", le="0.5"}', values: "0+1x60" }
+      - { series: 'srm_check_latency_seconds_bucket{target="relaxed", le="+Inf"}', values: "0+1x60" }
+    promql_expr_test:
+      - expr: ALERTS{alertname="TargetSlow", alertstate="firing"}
+        eval_time: 3m
+        exp_samples:
+          - labels: 'ALERTS{alertname="TargetSlow", alertstate="firing", severity="ticket", target="strict"}'
+            value: 1
+
+  - name: a tenth of checks failing burns a 99.5% budget fast, one in a thousand does not
+    interval: 15s
+    input_series:
+      - { series: 'srm_target_slo_ratio{target="bad"}', values: "0.995x360" }
+      - { series: 'srm_checks_total{target="bad", result="ok"}', values: "0+9x360" }
+      - { series: 'srm_checks_total{target="bad", result="timeout"}', values: "0+1x360" }
+      - { series: 'srm_target_slo_ratio{target="fine"}', values: "0.995x360" }
+      - { series: 'srm_checks_total{target="fine", result="ok"}', values: "0+999x360" }
+      - { series: 'srm_checks_total{target="fine", result="timeout"}', values: "0+1x360" }
+    promql_expr_test:
+      - expr: ALERTS{alertname="ErrorBudgetBurnFast"}
+        eval_time: 80m
+        exp_samples:
+          - labels: 'ALERTS{alertname="ErrorBudgetBurnFast", alertstate="firing", severity="page", target="bad"}'
+            value: 1
+
+  - name: one replica with a broken network does not use up anyone's budget
+    interval: 15s
+    input_series:
+      - { series: 'srm_target_slo_ratio{target="api"}', values: "0.995x360" }
+      - { series: 'srm_checks_total{target="api", instance="a", result="ok"}', values: "0x360" }
+      - { series: 'srm_checks_total{target="api", instance="a", result="timeout"}', values: "0+10x360" }
+      - { series: 'srm_checks_total{target="api", instance="b", result="ok"}', values: "0+10x360" }
+      - { series: 'srm_checks_total{target="api", instance="b", result="timeout"}', values: "0x360" }
+      - { series: 'srm_checks_total{target="api", instance="c", result="ok"}', values: "0+10x360" }
+      - { series: 'srm_checks_total{target="api", instance="c", result="timeout"}', values: "0x360" }
+    promql_expr_test:
+      - expr: ALERTS{alertname=~"ErrorBudgetBurn.*"}
+        eval_time: 80m
+        exp_samples: []
+
+  - name: a service that fails one check in ten is noticed by all three replicas
+    interval: 15s
+    input_series:
+      - { series: 'srm_target_slo_ratio{target="api"}', values: "0.995x360" }
+      - { series: 'srm_checks_total{target="api", instance="a", result="ok"}', values: "0+9x360" }
+      - { series: 'srm_checks_total{target="api", instance="a", result="timeout"}', values: "0+1x360" }
+      - { series: 'srm_checks_total{target="api", instance="b", result="ok"}', values: "0+9x360" }
+      - { series: 'srm_checks_total{target="api", instance="b", result="timeout"}', values: "0+1x360" }
+      - { series: 'srm_checks_total{target="api", instance="c", result="ok"}', values: "0+9x360" }
+      - { series: 'srm_checks_total{target="api", instance="c", result="timeout"}', values: "0+1x360" }
+    promql_expr_test:
+      - expr: ALERTS{alertname="ErrorBudgetBurnFast"}
+        eval_time: 80m
+        exp_samples:
+          - labels: 'ALERTS{alertname="ErrorBudgetBurnFast", alertstate="firing", severity="page", target="api"}'
+            value: 1
+
+  - name: replicas started after an outage do not make it disappear
+    interval: 15s
+    input_series:
+      - { series: 'srm_target_slo_ratio{target="api"}', values: "0.995x360" }
+      - { series: 'srm_checks_total{target="api", instance="a", result="ok"}', values: "0x120 _x240" }
+      - { series: 'srm_checks_total{target="api", instance="a", result="timeout"}', values: "0+10x120 _x240" }
+      - { series: 'srm_checks_total{target="api", instance="b", result="ok"}', values: "0x120 _x240" }
+      - { series: 'srm_checks_total{target="api", instance="b", result="timeout"}', values: "0+10x120 _x240" }
+      - { series: 'srm_checks_total{target="api", instance="c", result="ok"}', values: "0x120 _x240" }
+      - { series: 'srm_checks_total{target="api", instance="c", result="timeout"}', values: "0+10x120 _x240" }
+      - { series: 'srm_checks_total{target="api", instance="d", result="ok"}', values: "_x121 0+10x239" }
+      - { series: 'srm_checks_total{target="api", instance="d", result="timeout"}', values: "_x121 0x239" }
+      - { series: 'srm_checks_total{target="api", instance="e", result="ok"}', values: "_x121 0+10x239" }
+      - { series: 'srm_checks_total{target="api", instance="e", result="timeout"}', values: "_x121 0x239" }
+      - { series: 'srm_checks_total{target="api", instance="f", result="ok"}', values: "_x121 0+10x239" }
+      - { series: 'srm_checks_total{target="api", instance="f", result="timeout"}', values: "_x121 0x239" }
+      - { series: 'srm_checks_total{target="api", instance="g", result="ok"}', values: "_x121 0+10x239" }
+      - { series: 'srm_checks_total{target="api", instance="g", result="timeout"}', values: "_x121 0x239" }
+      - { series: 'srm_checks_total{target="api", instance="h", result="ok"}', values: "_x121 0+10x239" }
+      - { series: 'srm_checks_total{target="api", instance="h", result="timeout"}', values: "_x121 0x239" }
+    promql_expr_test:
+      - expr: target:srm_error_ratio:1h > bool 0.4
+        eval_time: 59m
+        exp_samples:
+          - labels: '{target="api"}'
+            value: 1
+
+  - name: the fast burn alert stops soon after the failures stop
+    interval: 15s
+    input_series:
+      - { series: 'srm_target_slo_ratio{target="api"}', values: "0.995x360" }
+      - { series: 'srm_checks_total{target="api", result="ok"}', values: "0x120 1+10x240" }
+      - { series: 'srm_checks_total{target="api", result="timeout"}', values: "0+10x120 1200x240" }
+    promql_expr_test:
+      - expr: ALERTS{alertname="ErrorBudgetBurnFast"}
+        eval_time: 29m
+        exp_samples:
+          - labels: 'ALERTS{alertname="ErrorBudgetBurnFast", alertstate="firing", severity="page", target="api"}'
+            value: 1
+      - expr: ALERTS{alertname="ErrorBudgetBurnFast"}
+        eval_time: 40m
+        exp_samples: []
+
+  - name: a small but steady failure rate is caught by the slow burn alert only
+    interval: 15s
+    input_series:
+      - { series: 'srm_target_slo_ratio{target="api"}', values: "0.995x1600" }
+      - { series: 'srm_checks_total{target="api", result="ok"}', values: "0+95x1600" }
+      - { series: 'srm_checks_total{target="api", result="status"}', values: "0+5x1600" }
+    promql_expr_test:
+      - expr: ALERTS{alertname=~"ErrorBudgetBurn.*"}
+        eval_time: 390m
+        exp_samples:
+          - labels: 'ALERTS{alertname="ErrorBudgetBurnSlow", alertstate="firing", severity="ticket", target="api"}'
+            value: 1
+
+  - name: no replica at all
+    interval: 5s
+    input_series:
+      - { series: 'up{job="srm", instance="a"}', values: "1x11 0x24" }
+    promql_expr_test:
+      - expr: ALERTS{alertname="MonitorDown"}
+        eval_time: 55s
+        exp_samples: []
+      - expr: ALERTS{alertname="MonitorDown", alertstate="firing"}
+        eval_time: 2m
+        exp_samples:
+          - labels: 'ALERTS{alertname="MonitorDown", alertstate="firing", severity="page"}'
+            value: 1
+
+  - name: a target nobody checks any more
+    interval: 5s
+    input_series:
+      # Replica a stopped checking both. Replica b still checks one of them.
+      - { series: 'srm_last_check_timestamp_seconds{target="stuck", instance="a"}', values: "0x80" }
+      - { series: 'srm_last_check_timestamp_seconds{target="fine", instance="a"}', values: "0x80" }
+      - { series: 'srm_last_check_timestamp_seconds{target="fine", instance="b"}', values: "0+5x80" }
+    promql_expr_test:
+      - expr: ALERTS{alertname="ChecksStalled", alertstate="firing"}
+        eval_time: 5m
+        exp_samples:
+          - labels: 'ALERTS{alertname="ChecksStalled", alertstate="firing", severity="page", target="stuck"}'
+            value: 1
+
+  - name: a restart now and then is fine, three in ten minutes are not
+    interval: 1m
+    input_series:
+      - { series: 'process_start_time_seconds{job="srm", instance="looping"}', values: "1 1 2 2 3 3 4 4 4" }
+      - { series: 'process_start_time_seconds{job="srm", instance="once"}', values: "1 1 1 1 2 2 2 2 2" }
+    promql_expr_test:
+      - expr: ALERTS{alertname="MonitorRestarting"}
+        eval_time: 8m
+        exp_samples:
+          - labels: 'ALERTS{alertname="MonitorRestarting", alertstate="firing", instance="looping", job="srm", severity="ticket"}'
+            value: 1
+
+  - name: one of three replicas missing
+    interval: 5s
+    input_series:
+      - { series: 'up{job="srm", instance="a"}', values: "1x60" }
+      - { series: 'up{job="srm", instance="b"}', values: "1x60" }
+      - { series: 'up{job="srm", instance="c"}', values: "1x11 0x12 1x30" }
+    promql_expr_test:
+      - expr: ALERTS{alertname="MonitorReplicaDown"}
+        eval_time: 55s
+        exp_samples: []
+      - expr: ALERTS{alertname="MonitorReplicaDown", alertstate="firing"}
+        eval_time: 1m40s
+        exp_samples:
+          - labels: 'ALERTS{alertname="MonitorReplicaDown", alertstate="firing", severity="ticket"}'
+            value: 1
+      - expr: ALERTS{alertname="MonitorReplicaDown"}
+        eval_time: 3m
+        exp_samples: []

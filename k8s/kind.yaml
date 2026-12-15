@@ -1,0 +1,13 @@
+# A local cluster in Docker: one control plane and two workers, so a node can be lost.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: srm
+nodes:
+  - role: control-plane
+    # Reach the Services from this machine. Same ports as compose.yml, so run one or the other.
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 8080, listenAddress: 127.0.0.1 } # monitor
+      - { containerPort: 30030, hostPort: 3000, listenAddress: 127.0.0.1 } # Grafana
+      - { containerPort: 30090, hostPort: 9090, listenAddress: 127.0.0.1 } # Prometheus
+  - role: worker
+  - role: worker

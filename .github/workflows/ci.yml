@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, tests and alert rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - run: make install
+      - run: make test
+
+  kubernetes:
+    name: Deploy to a real cluster and break it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - run: make install
+      - name: Create a three node cluster and deploy
+        run: make cluster-up
+      - name: Check that all replicas share the traffic
+        run: make balance
+      - name: Delete a replica while requests keep coming
+        run: .venv/bin/python -m drills delete-pod
+      - name: Take down a checked service and wait for the alert
+        run: .venv/bin/python -m drills stop-target
+      - name: Lose Prometheus and check that the history survives
+        run: .venv/bin/python -m drills lose-prometheus
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          kubectl --namespace srm get pods --output wide
+          kubectl --namespace srm get events --sort-by .lastTimestamp | tail -40
+          kubectl --namespace srm logs --selector app=srm --tail 50 --prefix

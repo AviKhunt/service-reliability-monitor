@@ -1,0 +1,44 @@
+[project]
+name = "service-reliability-monitor"
+version = "1.0.0"
+description = "Checks HTTP services and tracks their latency and availability with Prometheus, Grafana and Kubernetes."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.168",
+    "httpx>=0.29",
+    "prometheus-client>=0.26",
+    "pydantic>=2.14",
+    "pyyaml>=6.0.5",
+    "uvicorn>=0.57",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
+    "ruff>=0.17",
+]
+
+# The app always runs from this folder, so nothing installs it as a package.
+[tool.uv]
+package = false
+
+[tool.vercel]
+entrypoint = "srm.live:app"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC", "S", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]           # assert is how pytest works
+"drills/*" = ["S603", "S607"]  # the drills exist to run kubectl and docker

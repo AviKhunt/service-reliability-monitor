@@ -1,0 +1,7 @@
+# The ConfigMap's name contains a hash of its content, so changing a target also rolls out
+# new pods that read it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configMapGenerator:
+  - name: srm-targets
+    files: [targets.cluster.yaml]

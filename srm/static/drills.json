@@ -1,0 +1,108 @@
+{
+  "ran_at": "2026-12-15T20:52:01+00:00",
+  "drills": [
+    {
+      "name": "delete-pod",
+      "title": "Delete a replica",
+      "what_happened": "One of the three pods is removed without warning.",
+      "fixed_by": "Kubernetes",
+      "runbook": "monitor-replica-down",
+      "noticed_seconds": 0.1,
+      "recovered_seconds": 7.1,
+      "requests": 98,
+      "failed_requests": 1,
+      "alerts": []
+    },
+    {
+      "name": "kill-process",
+      "title": "Crash the process",
+      "what_happened": "The monitor is killed inside its container, like a crash or running out of memory.",
+      "fixed_by": "Kubernetes",
+      "runbook": "monitor-restarting",
+      "noticed_seconds": 1.0,
+      "recovered_seconds": 7.9,
+      "requests": 108,
+      "failed_requests": 2,
+      "alerts": []
+    },
+    {
+      "name": "freeze-process",
+      "title": "Freeze the process",
+      "what_happened": "The monitor still exists but stops responding, like a deadlock.",
+      "fixed_by": "Kubernetes",
+      "runbook": "monitor-restarting",
+      "noticed_seconds": 3.5,
+      "recovered_seconds": 27.7,
+      "requests": 306,
+      "failed_requests": 12,
+      "alerts": []
+    },
+    {
+      "name": "lose-node",
+      "title": "Lose a whole node",
+      "what_happened": "A worker machine is switched off with everything on it.",
+      "fixed_by": "Kubernetes",
+      "runbook": "monitor-replica-down",
+      "noticed_seconds": 47.9,
+      "recovered_seconds": 80.3,
+      "requests": 980,
+      "failed_requests": 347,
+      "alerts": [
+        "MonitorReplicaDown"
+      ]
+    },
+    {
+      "name": "broken-version",
+      "title": "Ship a broken version",
+      "what_happened": "An update points to a file that does not exist, so the new version cannot start.",
+      "fixed_by": "Rollback",
+      "runbook": "bad-rollout",
+      "noticed_seconds": 60.8,
+      "recovered_seconds": 61.0,
+      "requests": 640,
+      "failed_requests": 0,
+      "alerts": []
+    },
+    {
+      "name": "stop-target",
+      "title": "Take down a checked service",
+      "what_happened": "The orders service disappears. This one tests the alert, not the monitor.",
+      "fixed_by": "Restoring the service",
+      "runbook": "target-down",
+      "noticed_seconds": 39.7,
+      "recovered_seconds": 49.8,
+      "requests": 528,
+      "failed_requests": 0,
+      "alerts": [
+        "ErrorBudgetBurnFast",
+        "TargetDown"
+      ]
+    },
+    {
+      "name": "slow-target",
+      "title": "Slow down a checked service",
+      "what_happened": "The orders service takes 600 ms to answer, twice its limit.",
+      "fixed_by": "Restoring the service",
+      "runbook": "target-slow",
+      "noticed_seconds": 70.9,
+      "recovered_seconds": 136.0,
+      "requests": 1390,
+      "failed_requests": 0,
+      "alerts": [
+        "TargetSlow"
+      ]
+    },
+    {
+      "name": "lose-prometheus",
+      "title": "Lose Prometheus",
+      "what_happened": "The database with all the history is killed. Checks go on without it.",
+      "fixed_by": "Kubernetes",
+      "runbook": "prometheus-down",
+      "noticed_seconds": 0.1,
+      "recovered_seconds": 5.6,
+      "requests": 86,
+      "failed_requests": 0,
+      "alerts": []
+    }
+  ]
+}

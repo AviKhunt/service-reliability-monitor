@@ -1,0 +1,707 @@
+/* A sheet of chart-recorder paper: one strip per service, one shared clock. */
+
+@font-face {
+  font-family: B612;
+  src: url("fonts/b612-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: B612;
+  src: url("fonts/b612-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --sheet: #f1f7f3;
+  --grid: #d3e3d9;
+  --grid-strong: #a9c5b6;
+  --ink: #17322b;
+  --ink-soft: #4f6a62;
+  --link: #2449ad;
+  --time: #2a57c9;
+  --time-soft: #8ea8e6;
+  --time-track: #cfdaf5;
+  --fail: #cf2f2a;
+  --fail-ink: #b3231f;
+  --strip-height: 60px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0c1a17;
+    --sheet: #12231f;
+    --grid: #21403a;
+    --grid-strong: #3a6158;
+    --ink: #e3efe9;
+    --ink-soft: #93aea5;
+    --link: #8fb1ff;
+    --time: #6391f5;
+    --time-soft: #3f62ab;
+    --time-track: #243b5e;
+    --fail: #ec5f58;
+    --fail-ink: #ff8a83;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 1240px;
+  padding: 0 32px;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 15px/1.6 B612, Verdana, sans-serif;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+h1,
+h2,
+p,
+dl,
+dd,
+ul {
+  margin: 0;
+}
+
+h2 {
+  font-size: 21px;
+  line-height: 1.35;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Header and headline */
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 24px 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+h1 {
+  margin-top: 40px;
+  font-size: clamp(30px, 5vw, 52px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.lead {
+  margin-top: 14px;
+  color: var(--ink-soft);
+  font-size: 16px;
+}
+
+section {
+  margin-top: 64px;
+}
+
+#history {
+  margin-top: 44px;
+}
+
+/* Time range and legend */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+}
+
+.windows {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.windows label {
+  position: relative;
+  padding: 7px 14px;
+  border-bottom: 3px solid var(--grid);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.windows label:hover {
+  color: var(--ink);
+}
+
+.windows label:has(input:checked) {
+  border-color: var(--time);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.windows label:has(input:focus-visible) {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.windows input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.key {
+  width: 7px;
+  height: 16px;
+}
+
+.key-time {
+  height: 11px;
+  align-self: end;
+  margin-bottom: 4px;
+  border-radius: 2px 2px 0 0;
+  background: var(--time);
+}
+
+.key-fail {
+  border-radius: 0 0 2px 2px;
+  background: var(--fail);
+}
+
+.key-none {
+  height: 2px;
+  background: var(--grid-strong);
+}
+
+/* The recorder sheet */
+
+.sheet-frame {
+  position: relative;
+  margin-top: 18px;
+  transition: opacity 0.15s;
+}
+
+.is-loading .sheet-frame {
+  opacity: 0.45;
+}
+
+.sheet {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--sheet);
+  table-layout: fixed;
+}
+
+.sheet th,
+.sheet td {
+  padding: 0;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.sheet thead th {
+  padding: 12px 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.sheet thead .strip-head {
+  padding: 0;
+  vertical-align: bottom;
+}
+
+.sheet tr > :first-child {
+  width: 176px;
+  padding-left: 20px;
+}
+
+.sheet tr > :nth-child(3) {
+  width: 138px;
+  padding-left: 22px;
+}
+
+.sheet tr > :nth-child(4) {
+  width: 118px;
+}
+
+.sheet tr > :nth-child(5) {
+  width: 146px;
+  padding-right: 20px;
+}
+
+.sheet tbody tr {
+  border-top: 1px solid var(--grid-strong);
+}
+
+.sheet tbody th {
+  font-weight: 700;
+}
+
+.sheet tbody th a {
+  color: inherit;
+  text-decoration-color: var(--grid-strong);
+}
+
+.value {
+  display: block;
+  font-weight: 700;
+}
+
+.detail {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.small-only {
+  display: none;
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+}
+
+.state svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.is-down .state,
+.is-missed {
+  color: var(--fail-ink);
+}
+
+.axis,
+.strip {
+  display: block;
+  width: 100%;
+}
+
+.axis {
+  height: 26px;
+}
+
+.axis text {
+  fill: var(--ink-soft);
+  font-size: 12px;
+}
+
+.strip {
+  height: var(--strip-height);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.grid-line {
+  stroke: var(--grid);
+}
+
+.bar-time {
+  fill: var(--time);
+}
+
+.bar-fail {
+  fill: var(--fail);
+}
+
+.bar-none {
+  fill: var(--grid-strong);
+}
+
+.break {
+  fill: var(--sheet);
+}
+
+.no-history .legend,
+.no-history .numbers,
+.no-history .windows {
+  display: none;
+}
+
+.pen {
+  fill: var(--time);
+  stroke: var(--sheet);
+  stroke-width: 2;
+}
+
+.is-down .pen {
+  fill: var(--fail);
+}
+
+.meter {
+  display: block;
+  width: 100%;
+  max-width: 108px;
+  height: 6px;
+  margin-bottom: 5px;
+  border-radius: 3px;
+  background: var(--time-track);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--time);
+}
+
+/* Reading one moment across all strips */
+
+.crosshair {
+  position: absolute;
+  width: 1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+.reading {
+  position: absolute;
+  z-index: 1;
+  width: 268px;
+  padding: 12px 14px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--page);
+  font-size: 13px;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+.reading p {
+  margin-bottom: 6px;
+}
+
+.reading dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reading dd {
+  font-weight: 700;
+}
+
+.notes {
+  margin-top: 14px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+/* The same numbers without a chart */
+
+.numbers {
+  margin-top: 14px;
+}
+
+.numbers summary {
+  width: fit-content;
+  color: var(--link);
+  cursor: pointer;
+}
+
+.scroll {
+  max-height: 420px;
+  margin-top: 12px;
+  overflow: auto;
+  border: 1px solid var(--grid-strong);
+}
+
+.numbers table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.numbers th,
+.numbers td {
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--grid);
+  text-align: right;
+}
+
+.numbers th:first-child {
+  text-align: left;
+}
+
+.numbers thead th {
+  position: sticky;
+  top: 0;
+  background: var(--sheet);
+}
+
+.numbers tbody th {
+  font-weight: 400;
+}
+
+/* Text sections */
+
+.prose {
+  max-width: 68ch;
+  margin-top: 12px;
+}
+
+#outage-list {
+  margin-top: 12px;
+}
+
+#outage-list ul {
+  padding: 0;
+  list-style: none;
+}
+
+#outage-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--grid);
+}
+
+.drill-table {
+  width: 100%;
+  margin-top: 22px;
+  border-collapse: collapse;
+}
+
+.drill-table th,
+.drill-table td {
+  padding: 11px 20px 11px 0;
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+  vertical-align: top;
+}
+
+.drill-table thead th {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.drill-table tbody th {
+  width: 44%;
+}
+
+.drill-table th .detail {
+  max-width: 52ch;
+  font-weight: 400;
+}
+
+.drill-table td:last-child {
+  width: 20%;
+  padding-right: 0;
+}
+
+#drills .legend {
+  margin-top: 16px;
+}
+
+.until-noticed {
+  background: var(--time-soft);
+}
+
+.until-healthy {
+  background: var(--time);
+}
+
+.duration {
+  display: flex;
+  align-items: center;
+  gap: 2px; /* separates the two phases */
+}
+
+.duration span {
+  height: 14px;
+  min-width: 2px;
+}
+
+.duration .until-healthy {
+  border-radius: 0 4px 4px 0;
+}
+
+.duration strong {
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+.how {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px 48px;
+  margin-top: 18px;
+}
+
+.how dt {
+  font-weight: 700;
+}
+
+.how dd {
+  margin-top: 6px;
+}
+
+footer {
+  margin-top: 72px;
+  padding: 22px 0 40px;
+  border-top: 1px solid var(--grid);
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.noscript {
+  padding-bottom: 40px;
+}
+
+/* Small screens: name and reading on top, the strip below, goals under it */
+
+@media (max-width: 900px) {
+  body {
+    padding: 0 18px;
+  }
+
+  h1 {
+    margin-top: 20px;
+  }
+
+  .sheet,
+  .sheet thead,
+  .sheet tbody {
+    display: block;
+  }
+
+  .sheet tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 16px;
+    padding: 14px 14px 12px;
+  }
+
+  .sheet thead tr {
+    padding-block: 8px 0;
+  }
+
+  .sheet thead th:not(.strip-head) {
+    display: none;
+  }
+
+  .sheet tr > :nth-child(n) {
+    width: auto;
+    padding: 0;
+  }
+
+  .sheet tr > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 8px 0;
+  }
+
+  .sheet tr > :nth-child(3) {
+    display: flex;
+    justify-content: end;
+    align-items: baseline;
+    gap: 10px;
+    white-space: nowrap;
+  }
+
+  .small-only {
+    display: inline;
+  }
+
+  .how {
+    grid-template-columns: 1fr;
+  }
+
+  .drill-table thead {
+    display: none;
+  }
+
+  .drill-table tr {
+    display: block;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--grid);
+  }
+
+  .drill-table tbody th,
+  .drill-table td,
+  .drill-table td:last-child {
+    display: block;
+    width: auto;
+    padding: 4px 0;
+    border: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* High-contrast mode drops background colors, so the bars need system ones. */
+@media (forced-colors: active) {
+  .bar-time,
+  .pen {
+    fill: CanvasText;
+  }
+
+  .bar-fail {
+    fill: Mark;
+  }
+
+  .meter span,
+  .duration span,
+  .key {
+    forced-color-adjust: none;
+  }
+}
