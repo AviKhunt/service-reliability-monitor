@@ -27,8 +27,8 @@ function drawSky(width, horizon) {
   const stars = Array.from({ length: Math.round(width / 24) }, () =>
     svg("circle", { cx: next() * width, cy: mix(top, horizon * 0.8, next()), r: 0.6 + next(), fill: "#dbe7f5" }),
   );
-  const moonX = width * 0.82;
-  const moonY = horizon * 0.34;
+  const moonX = width * (width < 700 ? 0.87 : 0.82);
+  const moonY = width < 700 ? 152 : horizon * 0.34; // below the links
   const radius = clamp(width / 42, 15, 34);
   return svg(
     "g",
@@ -268,7 +268,8 @@ export class Sea {
     const [left, right] = small ? [width * 0.27, width * 0.75] : [width * 0.09, width * 0.74];
     const near = height - (small ? 230 : 150);
     const far = horizon + (small ? 80 : 34); // on small screens the tag needs room below the headline
-    const base = small ? 0.62 : clamp(width / 1180, 0.74, 1.3);
+    // Services in the same data center all lie close to shore. They must not cover each other.
+    const base = small ? 0.62 : clamp(width / 1420, 0.7, 1.15);
 
     this.ships.forEach((ship, index) => {
       ship.target = this.status.targets[index];
@@ -280,16 +281,16 @@ export class Sea {
     });
     // Several ships can share a lane on small screens. They keep their order and some water
     // between them.
-    const gap = (near - far) / Math.ceil(this.ships.length / columns);
+    const gap = ((near - far) / Math.ceil(this.ships.length / columns)) * (small ? 1.04 : 0.82);
     for (let column = 0; column < columns; column += 1) {
       const lane = this.ships.filter((ship) => ship.column === column).sort((a, b) => b.y - a.y);
       lane.forEach((ship, index) => {
-        if (index > 0) ship.y = Math.min(ship.y, lane[index - 1].y - gap * 0.82);
-        ship.y = Math.max(ship.y, far + (lane.length - 1 - index) * gap * 0.82);
+        if (index > 0) ship.y = Math.min(ship.y, lane[index - 1].y - gap);
+        ship.y = Math.max(ship.y, far + (lane.length - 1 - index) * gap);
       });
     }
     for (const ship of this.ships) {
-      ship.scale = base * mix(0.56, 1, (ship.y - far) / (near - far));
+      ship.scale = base * mix(0.68, 1, (ship.y - far) / (near - far));
       ship.link.style.transform = `translate(${ship.x}px, ${ship.y}px) scale(${ship.scale})`;
       ship.drawing.raise(ship.target.state);
       ship.link.classList.toggle("is-down", ship.target.state === "down");

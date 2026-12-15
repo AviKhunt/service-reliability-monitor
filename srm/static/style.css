@@ -178,6 +178,7 @@ nav a:hover {
   position: absolute;
   top: clamp(86px, 13vh, 124px);
   left: var(--edge);
+  right: var(--edge);
   max-width: 560px;
   pointer-events: none;
 }
@@ -1413,8 +1414,17 @@ h2:focus-visible {
   }
 }
 
-/* The lighthouse stands on the right, so the words keep to the left of it. */
 @media (max-width: 699px) {
+  .sea {
+    min-height: 720px;
+  }
+
+  /* Leaves room for the moon. */
+  .sea-copy {
+    right: 76px;
+  }
+
+  /* The lighthouse stands on the right, so the words keep to the left of it. */
   .sea-caption {
     right: 136px;
     bottom: 22px;
