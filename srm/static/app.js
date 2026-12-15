@@ -45,6 +45,9 @@ function say(node, text) {
   if (node.textContent !== text) node.textContent = text;
 }
 
+// Small screens have no column headings, so the values carry their own words there.
+const onSmall = (text) => element("span", { class: "small-only", text });
+
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 function milliseconds(value) {
@@ -266,8 +269,6 @@ function renderRow(target) {
     available.append(element("span", { class: "detail", text: "No data yet" }));
     budget.append(element("span", { class: "detail", text: "No data yet" }));
   } else {
-    // Small screens have no column headings, so the values carry their own words there.
-    const onSmall = (text) => element("span", { class: "small-only", text });
     available.append(
       element("span", { class: "value", text: percent(target.availability) }, onSmall(" available")),
       element("span", { class: "detail", text: `goal ${target.slo_percent}%` }),
@@ -456,7 +457,11 @@ async function renderDrills() {
           text: `noticed after ${noticed < 1 ? "less than 1" : Math.round(noticed)} s`,
         }),
       ),
-      element("td", { text: `${drill.failed_requests} of ${drill.requests.toLocaleString()}` }),
+      element(
+        "td",
+        { text: `${drill.failed_requests} of ${drill.requests.toLocaleString()}` },
+        onSmall(" requests failed"),
+      ),
     );
   });
   $("drill-table").tBodies[0].replaceChildren(...rows);
