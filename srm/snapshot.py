@@ -1,7 +1,7 @@
 """History for the public website, kept in one JSON file.
 
-GitHub Actions runs `python -m srm.snapshot history.json` on a schedule to add one sample
-per target. The website reads the file back and adds a check of its own for "right now".
+srm/recorder.py adds one sample per target on a schedule. The website reads the file back and
+adds a check of its own for "right now".
 """
 
 from __future__ import annotations
@@ -9,16 +9,14 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import sys
 import time
 from collections import Counter
 from collections.abc import Sequence
-from pathlib import Path
 
 import httpx
 
 from srm.check import Sample, check, new_client
-from srm.config import Target, load_targets
+from srm.config import Target
 from srm.history import DAY, HistoryUnavailable, Now, Past, Window, percentile, summarize
 
 log = logging.getLogger(__name__)
@@ -86,20 +84,6 @@ async def add_samples(
     }
 
 
-def main(path: Path) -> None:
-    """Add one sample per target to the history file.
-
-    A damaged file stops the job instead of being replaced, so history is never lost quietly.
-    """
-    history = parse(path.read_text(encoding="utf-8")) if path.exists() else {}
-    history = asyncio.run(add_samples(history, load_targets("config/targets.yaml")))
-    path.write_text(dump(history), encoding="utf-8")
-    for name, samples in history.items():
-        latest = samples[-1]
-        latency = "no answer" if latest.latency_ms is None else f"{latest.latency_ms:.0f} ms"
-        print(f"{name:<16} {latest.result:<11} {latency:<10} {len(samples)} samples")
-
-
 class SnapshotHistory:
     """Past from the history file, now from a check made on request."""
 
@@ -150,7 +134,3 @@ class SnapshotHistory:
                     raise HistoryUnavailable("The history file could not be read") from error
                 log.warning("keeping the last good history, reading it failed: %s", error)
             return self._file[1]
-
-
-if __name__ == "__main__":
-    main(Path(sys.argv[1]))

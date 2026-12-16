@@ -1,22 +1,18 @@
 """The public website on Vercel: the same app, without a loop of its own.
 
 Vercel only runs code while it answers a request, so nothing can check in the background
-there. GitHub Actions collects the history and this app checks "right now" on request.
+there. srm/recorder.py collects the history and this app checks "right now" on request.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from srm.app import create_app
-from srm.config import load_targets
+from srm.config import PUBLIC_TARGETS, load_targets
 from srm.snapshot import SnapshotHistory
 
-HISTORY_URL = (
-    "https://raw.githubusercontent.com/AviKhunt/service-reliability-monitor/data/history.json"
-)
+HISTORY_URL = "https://qtvfzlns0bcp5b2g.public.blob.vercel-storage.com/history.json"
 
-_targets = load_targets(Path(__file__).resolve().parent.parent / "config" / "targets.yaml")
+_targets = load_targets(PUBLIC_TARGETS)
 
 app = create_app(
     targets=_targets,

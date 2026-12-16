@@ -6,7 +6,7 @@ import pytest
 
 from srm.check import Sample, new_client
 from srm.history import WINDOWS, HistoryUnavailable
-from srm.snapshot import KEEP_SECONDS, SnapshotHistory, add_samples, dump, main, parse, vote
+from srm.snapshot import KEEP_SECONDS, SnapshotHistory, add_samples, dump, parse, vote
 from tests.conftest import make_target, respond
 
 
@@ -54,14 +54,6 @@ async def test_old_samples_and_removed_targets_are_dropped(serve):
     assert list(updated) == ["demo"]
     assert len(updated["demo"]) == 2
     assert updated["demo"][0].latency_ms == 2
-
-
-def test_a_damaged_file_is_never_overwritten(tmp_path):
-    path = tmp_path / "history.json"
-    path.write_text("half a fi")
-    with pytest.raises(ValueError):
-        main(path)
-    assert path.read_text() == "half a fi"
 
 
 async def test_visitors_share_one_round_of_checks(serve):

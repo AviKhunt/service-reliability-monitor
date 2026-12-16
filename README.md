@@ -36,7 +36,7 @@ flowchart LR
 
 Every replica checks every service and stores nothing. Prometheus collects the results of all three. A service only counts as down when most replicas agree, so one replica with a network problem does not cause a false alarm.
 
-The website runs the same code on Vercel. Vercel only runs code while it answers a request, so a GitHub Actions job records one sample every 15 minutes. When someone opens the page, it also checks every service at that moment.
+The website runs the same code on Vercel. Vercel only runs code while it answers a request, so a schedule records one sample every half hour. When someone opens the page, it also checks every service at that moment.
 
 The reasons behind these choices are in the [design notes](docs/design.md).
 
@@ -89,8 +89,7 @@ CI also deploys everything to a real three node cluster. It deletes a replica wh
 - Kubernetes runs on a local cluster and in CI. The public website does not run on Kubernetes.
 - Losing a whole node is visible to visitors until Kubernetes notices it. The [drill report](docs/failure-drills.md#what-is-still-weak) has the numbers.
 - There is only one Prometheus. While it is down nothing is recorded and no alert can fire.
-- The website takes one sample every 15 minutes, so it can miss a short outage. GitHub sometimes starts a run late, which shows up as a gap.
-- GitHub switches off scheduled jobs when a repository has no activity for 60 days. The history then stops until the job is enabled again on the Actions page.
+- The website takes one sample every half hour, so it can miss a short outage.
 
 ## Where things are
 

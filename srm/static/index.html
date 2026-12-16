@@ -188,13 +188,14 @@
               packet does not count as an outage.
             </p>
             <p>
-              Three copies of that service run on Kubernetes behind one address. They store nothing
+              On Kubernetes, three copies of that service share one address. They store nothing
               themselves. Prometheus keeps the results and raises the alerts, and Grafana draws the
               charts. That is why any copy can fall into the water.
             </p>
             <p>
-              This website runs the same Python code on Vercel and checks every service when you open
-              it. A scheduled job on GitHub records the history.
+              I run the cluster on my own computer, and GitHub sets it up again to test every change.
+              This website runs the same Python code on Vercel. It checks every service when you open
+              it, and a schedule records the history twice an hour.
             </p>
             <p>
               Docker is named after dockworkers, and Kubernetes is Greek for helmsman. The lighthouse

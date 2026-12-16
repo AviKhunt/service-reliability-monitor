@@ -8,6 +8,8 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
+PUBLIC_TARGETS = Path(__file__).resolve().parent.parent / "config" / "targets.yaml"
+
 
 class Target(BaseModel):
     """One service to check."""

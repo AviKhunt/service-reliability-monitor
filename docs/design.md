@@ -42,7 +42,7 @@ Each check also opens a new connection. A reused connection would hide an expire
 
 ## No data is not an outage
 
-Time without checks stays empty in the chart and is left out of the availability. GitHub's scheduler sometimes starts late, and that must not look like a failure of the checked service.
+Time without checks stays empty in the chart and is left out of the availability. A run that starts late or not at all must not look like a failure of the checked service.
 
 An outage ends when a check passes again. A gap without checks does not end it, because nothing showed that the service had recovered. Dips shorter than 30 seconds show in the chart but are not listed as outages. The alert uses the same limit.
 
@@ -65,6 +65,14 @@ Prometheus measures how much a counter grew. It cannot do that when a counter ap
 A public page that checks any address would let strangers send requests from this server, including to addresses that only the server can reach. The list of services is a file in this repository.
 
 The live check on the website is shared between all visitors for 30 seconds. More visitors never mean more requests to the checked services.
+
+## Vercel keeps the history of the website
+
+A scheduled job on GitHub Actions recorded the history at first. It worked when it was started by hand, but GitHub never started it by itself in this new repository, and gave no reason.
+
+Now a schedule on Vercel runs [`srm/recorder.py`](../srm/recorder.py) twice an hour. It is a private function without an address, so nobody else can start it and there is no password to keep. It adds one sample per service to a JSON file in Vercel's file storage. If it cannot read that file, it stops instead of starting over, so a short problem never costs the history.
+
+The free plan allows 2,000 saves per month. Twice an hour needs about 1,500.
 
 ## The harbor on the website is a model
 

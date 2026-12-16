@@ -131,7 +131,7 @@ const KINDS = {
   pypi: bulkCarrier,
   "docker-hub": () => containerShip({ hull: "#1c6fb0", stacks: [5, 6, 6, 6, 6, 6, 5, 4] }),
   "cloudflare-dns": pilotBoat,
-  portfolio: yacht,
+  "hugging-face": yacht,
 };
 const OTHERS = [bulkCarrier, freighter, () => containerShip({ hull: "#2c8f6b", stacks: [3, 4, 3, 5, 3, 2] })];
 

@@ -1,5 +1,5 @@
-# What the public website checks: services a software project is built on, plus my
-# portfolio. Every URL is a small health or ping endpoint.
+# What the public website checks: services that software projects are built on. Every URL is a
+# small health or ping endpoint.
 #
 # Defaults: expect status 200, 5 s timeout, 99.5% availability goal. See srm/config.py.
 targets:
@@ -30,8 +30,7 @@ targets:
     interval_seconds: 60
     slow_ms: 500
 
-  - name: portfolio
-    label: My portfolio
-    url: https://portfolio-cyan-phi-36.vercel.app/
+  - name: hugging-face
+    label: Hugging Face
+    url: https://huggingface.co/api/health
     interval_seconds: 60
-    slow_ms: 1500

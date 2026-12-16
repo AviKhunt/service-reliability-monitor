@@ -11,6 +11,8 @@ dependencies = [
     "pydantic>=2.14",
     "pyyaml>=6.0.5",
     "uvicorn>=0.57",
+    "vercel-blob>=0.6.4",
+    "vercel-schedules>=0.1.4",
 ]
 
 [project.optional-dependencies]
